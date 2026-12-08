@@ -1,6 +1,6 @@
 # Banking App: REST API
 
-[![CI](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml)
+[![CI](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
 
 A banking REST API built with **Spring Boot, Spring Data JPA (Hibernate) and MySQL**.
 It handles accounts, deposits, withdrawals, **fund transfers** and **transaction history**. Inputs are validated
@@ -25,7 +25,7 @@ Java 17 · Spring Boot 3 · Spring Data JPA · MySQL · Lombok · Maven · JUnit
 **Prerequisites:** Java 17 or newer, and MySQL running on `localhost:3306`.
 
 ```bash
-git clone https://github.com/AlAshutosh/Banking-App.git
+git clone https://github.com/Ashutosh-Gupta84/Banking-App.git
 cd Banking-App
 
 # create the database once (tables are created automatically)
