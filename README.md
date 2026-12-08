@@ -113,3 +113,7 @@ src/main/java/com/example/banking_app
 > **Upgrading an existing database?** `balance` changed from `double` to `DECIMAL(19,2)`.
 > Hibernate's `ddl-auto=update` does not change existing column types. If you have old data, run
 > `ALTER TABLE accounts MODIFY balance DECIMAL(19,2) NOT NULL;`
+
+## License
+
+[MIT](LICENSE)
