@@ -3,13 +3,15 @@
 [![CI](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml)
 
 A banking REST API built with **Spring Boot, Spring Data JPA (Hibernate) and MySQL**.
-You can create accounts, deposit, withdraw, view and delete accounts. Inputs are validated
+It handles accounts, deposits, withdrawals, **fund transfers** and **transaction history**. Inputs are validated
 and errors come back as clear JSON.
 
 ## Features
 
 - **Create, view, list and delete** bank accounts
 - **Deposit and withdraw**, with checks for positive amounts and enough balance
+- **Transfer funds** between accounts in a single database transaction (all or nothing)
+- **Transaction history** for every account: deposits, withdrawals, and incoming and outgoing transfers
 - **Exact money arithmetic** using `BigDecimal`, never `double`
 - **Consistent JSON errors** with the right HTTP status (400, 404, 500)
 - **Unit tests** for the account rules (no database needed)
@@ -53,7 +55,9 @@ Base URL: `http://localhost:8080/api/accounts`
 | GET | `/api/accounts/{id}` | none | Get one account |
 | PUT | `/api/accounts/{id}/deposit` | `{ "amount": 500.00 }` | Deposit money |
 | PUT | `/api/accounts/{id}/withdraw` | `{ "amount": 200.00 }` | Withdraw money |
-| DELETE | `/api/accounts/{id}` | none | Delete an account |
+| POST | `/api/accounts/transfer` | `{ "fromAccountId": 1, "toAccountId": 2, "amount": 250.00 }` | Transfer money between accounts |
+| GET | `/api/accounts/{id}/transactions` | none | Transaction history, newest first |
+| DELETE | `/api/accounts/{id}` | none | Delete an account and its history |
 
 **Example**
 
@@ -62,6 +66,13 @@ curl -X POST localhost:8080/api/accounts \
   -H "Content-Type: application/json" \
   -d '{"accountHolderName":"Ravi","balance":1000}'
 # {"id":1,"accountHolderName":"Ravi","balance":1000.00}
+
+curl -X POST localhost:8080/api/accounts/transfer \
+  -H "Content-Type: application/json" \
+  -d '{"fromAccountId":1,"toAccountId":2,"amount":250}'
+
+curl localhost:8080/api/accounts/1/transactions
+# [{"id":3,"type":"TRANSFER_OUT","amount":250.00,"balanceAfter":750.00,"relatedAccountId":2,...}]
 ```
 
 ### Errors
@@ -82,7 +93,8 @@ Every error has the same shape:
 |---|---|
 | Account id doesn't exist | 404 Not Found |
 | Amount missing, zero, negative, or more than 2 decimals | 400 Bad Request |
-| Withdrawal larger than the balance | 400 Bad Request |
+| Withdrawal or transfer larger than the balance | 400 Bad Request |
+| Transfer to the same account | 400 Bad Request |
 | Missing or invalid JSON body | 400 Bad Request |
 
 ## Project structure
@@ -91,9 +103,9 @@ Every error has the same shape:
 src/main/java/com/example/banking_app
 ├── controller/   REST endpoints
 ├── service/      Business rules (validation, balance checks)
-├── repository/   Spring Data JPA repository
-├── entity/       Account JPA entity
-├── dto/          AccountDto, AmountRequest, ErrorResponse
+├── repository/   Spring Data JPA repositories
+├── entity/       Account, Transaction JPA entities
+├── dto/          Request/response objects (accounts, transfers, history, errors)
 ├── mapper/       Entity ⇄ DTO mapping
 └── exception/    Custom exceptions + global JSON error handler
 ```

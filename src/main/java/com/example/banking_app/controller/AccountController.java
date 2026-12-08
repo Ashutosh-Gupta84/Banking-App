@@ -2,6 +2,9 @@ package com.example.banking_app.controller;
 
 import com.example.banking_app.dto.AccountDto;
 import com.example.banking_app.dto.AmountRequest;
+import com.example.banking_app.dto.TransactionDto;
+import com.example.banking_app.dto.TransferRequest;
+import com.example.banking_app.dto.TransferResponse;
 import com.example.banking_app.service.AccountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,6 +44,18 @@ public class AccountController {
     @PutMapping("/{id}/withdraw")
     public ResponseEntity<AccountDto> withdraw(@PathVariable Long id, @RequestBody AmountRequest request) {
         return ResponseEntity.ok(accountService.withdraw(id, request.amount()));
+    }
+
+    // Transfer: { "fromAccountId": 1, "toAccountId": 2, "amount": 250.00 }
+    @PostMapping("/transfer")
+    public ResponseEntity<TransferResponse> transfer(@RequestBody TransferRequest request) {
+        return ResponseEntity.ok(accountService.transfer(request.fromAccountId(), request.toAccountId(), request.amount()));
+    }
+
+    // Transaction history, newest first
+    @GetMapping("/{id}/transactions")
+    public ResponseEntity<List<TransactionDto>> getTransactions(@PathVariable Long id) {
+        return ResponseEntity.ok(accountService.getTransactions(id));
     }
 
     @GetMapping

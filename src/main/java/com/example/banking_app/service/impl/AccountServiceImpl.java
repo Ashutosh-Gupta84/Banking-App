@@ -1,12 +1,17 @@
 package com.example.banking_app.service.impl;
 
 import com.example.banking_app.dto.AccountDto;
+import com.example.banking_app.dto.TransactionDto;
+import com.example.banking_app.dto.TransferResponse;
 import com.example.banking_app.entity.Account;
+import com.example.banking_app.entity.Transaction;
+import com.example.banking_app.entity.TransactionType;
 import com.example.banking_app.exception.AccountNotFoundException;
 import com.example.banking_app.exception.InsufficientBalanceException;
 import com.example.banking_app.exception.InvalidRequestException;
 import com.example.banking_app.mapper.AccountMapper;
 import com.example.banking_app.repository.AccountRepository;
+import com.example.banking_app.repository.TransactionRepository;
 import com.example.banking_app.service.AccountService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +24,11 @@ import java.util.List;
 public class AccountServiceImpl implements AccountService {
 
     private final AccountRepository accountRepository;
+    private final TransactionRepository transactionRepository;
 
-    public AccountServiceImpl(AccountRepository accountRepository) {
+    public AccountServiceImpl(AccountRepository accountRepository, TransactionRepository transactionRepository) {
         this.accountRepository = accountRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     @Override
@@ -54,7 +61,9 @@ public class AccountServiceImpl implements AccountService {
         BigDecimal value = requirePositive(amount);
         Account account = findAccount(id);
         account.setBalance(account.getBalance().add(value));
-        return AccountMapper.mapToAccountDto(accountRepository.save(account));
+        Account saved = accountRepository.save(account);
+        transactionRepository.save(new Transaction(saved, TransactionType.DEPOSIT, value, null));
+        return AccountMapper.mapToAccountDto(saved);
     }
 
     @Override
@@ -66,7 +75,43 @@ public class AccountServiceImpl implements AccountService {
             throw new InsufficientBalanceException(id);
         }
         account.setBalance(account.getBalance().subtract(value));
-        return AccountMapper.mapToAccountDto(accountRepository.save(account));
+        Account saved = accountRepository.save(account);
+        transactionRepository.save(new Transaction(saved, TransactionType.WITHDRAWAL, value, null));
+        return AccountMapper.mapToAccountDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public TransferResponse transfer(Long fromAccountId, Long toAccountId, BigDecimal amount) {
+        if (fromAccountId == null || toAccountId == null) {
+            throw new InvalidRequestException("fromAccountId and toAccountId are required");
+        }
+        if (fromAccountId.equals(toAccountId)) {
+            throw new InvalidRequestException("Cannot transfer to the same account");
+        }
+        BigDecimal value = requirePositive(amount);
+        Account from = findAccount(fromAccountId);
+        Account to = findAccount(toAccountId);
+        if (from.getBalance().compareTo(value) < 0) {
+            throw new InsufficientBalanceException(fromAccountId);
+        }
+
+        from.setBalance(from.getBalance().subtract(value));
+        to.setBalance(to.getBalance().add(value));
+        Account savedFrom = accountRepository.save(from);
+        Account savedTo = accountRepository.save(to);
+        transactionRepository.save(new Transaction(savedFrom, TransactionType.TRANSFER_OUT, value, toAccountId));
+        transactionRepository.save(new Transaction(savedTo, TransactionType.TRANSFER_IN, value, fromAccountId));
+
+        return new TransferResponse(AccountMapper.mapToAccountDto(savedFrom), AccountMapper.mapToAccountDto(savedTo));
+    }
+
+    @Override
+    public List<TransactionDto> getTransactions(Long accountId) {
+        findAccount(accountId); // 404 if the account doesn't exist
+        return transactionRepository.findByAccountIdOrderByTimestampDescIdDesc(accountId).stream()
+                .map(TransactionDto::from)
+                .toList();
     }
 
     @Override
@@ -77,8 +122,11 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional
     public void deleteAccount(Long id) {
-        accountRepository.delete(findAccount(id));
+        Account account = findAccount(id);
+        transactionRepository.deleteAll(transactionRepository.findByAccountIdOrderByTimestampDescIdDesc(id));
+        accountRepository.delete(account);
     }
 
     private Account findAccount(Long id) {
