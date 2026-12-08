@@ -1,0 +1,17 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and run unit tests
+        # The Spring context test needs a live MySQL database, so CI runs the service unit tests.
+        run: ./mvnw -B test -Dtest=AccountServiceImplTest -Dsurefire.failIfNoSpecifiedTests=false

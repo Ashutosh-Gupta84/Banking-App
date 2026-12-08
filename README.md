@@ -1,5 +1,7 @@
 # Banking App: REST API
 
+[![CI](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/AlAshutosh/Banking-App/actions/workflows/ci.yml)
+
 A banking REST API built with **Spring Boot, Spring Data JPA (Hibernate) and MySQL**.
 You can create accounts, deposit, withdraw, view and delete accounts. Inputs are validated
 and errors come back as clear JSON.
