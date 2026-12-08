@@ -1,21 +1,24 @@
 package com.example.banking_app.service.impl;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
-import javax.management.RuntimeErrorException;
-
-import org.springframework.stereotype.Service;
 import com.example.banking_app.dto.AccountDto;
 import com.example.banking_app.entity.Account;
+import com.example.banking_app.exception.AccountNotFoundException;
+import com.example.banking_app.exception.InsufficientBalanceException;
+import com.example.banking_app.exception.InvalidRequestException;
 import com.example.banking_app.mapper.AccountMapper;
 import com.example.banking_app.repository.AccountRepository;
 import com.example.banking_app.service.AccountService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
 
 @Service
 public class AccountServiceImpl implements AccountService {
 
-    private AccountRepository accountRepository;
+    private final AccountRepository accountRepository;
 
     public AccountServiceImpl(AccountRepository accountRepository) {
         this.accountRepository = accountRepository;
@@ -23,68 +26,80 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public AccountDto createAccount(AccountDto accountDto) {
-        Account account = AccountMapper.maptoAccount(accountDto);
-        Account savedAccount = accountRepository.save(account);
-        return AccountMapper.maptoAccountDto(savedAccount);
+        if (accountDto == null) {
+            throw new InvalidRequestException("Request body is required");
+        }
+        String name = accountDto.getAccountHolderName() == null ? "" : accountDto.getAccountHolderName().trim();
+        if (name.isEmpty()) {
+            throw new InvalidRequestException("accountHolderName is required");
+        }
+        BigDecimal openingBalance = accountDto.getBalance() == null ? BigDecimal.ZERO : accountDto.getBalance();
+        if (openingBalance.signum() < 0) {
+            throw new InvalidRequestException("Opening balance cannot be negative");
+        }
+
+        // Ignore any id sent by the client; the database assigns it.
+        Account account = new Account(null, name, toMoney(openingBalance));
+        return AccountMapper.mapToAccountDto(accountRepository.save(account));
     }
 
     @Override
     public AccountDto getAccountById(Long id) {
-
-        Account account = accountRepository
-                .findById(id)
-                .orElseThrow(() -> new RuntimeException("Account Doesn't Exists"));
-
-        return AccountMapper.maptoAccountDto(account);
+        return AccountMapper.mapToAccountDto(findAccount(id));
     }
 
     @Override
-    public AccountDto depoit(Long id, double amount) {
-
-        Account account = accountRepository
-                .findById(id)
-                .orElseThrow(() -> new RuntimeException("Account Doesn't Exists"));
-
-        double total = account.getBalance() + amount;
-        account.setBalance(total);
-        Account savedAccount = accountRepository.save(account);
-        return AccountMapper.maptoAccountDto(savedAccount);
+    @Transactional
+    public AccountDto deposit(Long id, BigDecimal amount) {
+        BigDecimal value = requirePositive(amount);
+        Account account = findAccount(id);
+        account.setBalance(account.getBalance().add(value));
+        return AccountMapper.mapToAccountDto(accountRepository.save(account));
     }
 
     @Override
-    public AccountDto withdraw(Long id, double amount) {
-
-        Account account = accountRepository
-                .findById(id)
-                .orElseThrow(() -> new RuntimeException("Account Doesn't Exists"));
-
-        if (account.getBalance() < amount) {
-            throw new RuntimeException("Insuffecient Amount");
+    @Transactional
+    public AccountDto withdraw(Long id, BigDecimal amount) {
+        BigDecimal value = requirePositive(amount);
+        Account account = findAccount(id);
+        if (account.getBalance().compareTo(value) < 0) {
+            throw new InsufficientBalanceException(id);
         }
-
-        double total = account.getBalance() - amount;
-        account.setBalance(total);
-        Account savedAccount = accountRepository.save(account);
-        return AccountMapper.maptoAccountDto(savedAccount);
+        account.setBalance(account.getBalance().subtract(value));
+        return AccountMapper.mapToAccountDto(accountRepository.save(account));
     }
 
     @Override
     public List<AccountDto> getAllAccounts() {
-        List<Account> accounts = accountRepository.findAll();
-        return accounts.stream().map((account) -> AccountMapper.maptoAccountDto(account))
-                .collect(Collectors.toList());
-
+        return accountRepository.findAll().stream()
+                .map(AccountMapper::mapToAccountDto)
+                .toList();
     }
 
     @Override
     public void deleteAccount(Long id) {
-
-        Account account = accountRepository
-        .findById(id)
-        .orElseThrow(() -> new RuntimeException("Account Doesn't Exists"));
-
-        accountRepository.deleteById(id);
-
+        accountRepository.delete(findAccount(id));
     }
 
+    private Account findAccount(Long id) {
+        return accountRepository.findById(id)
+                .orElseThrow(() -> new AccountNotFoundException(id));
+    }
+
+    private static BigDecimal requirePositive(BigDecimal amount) {
+        if (amount == null) {
+            throw new InvalidRequestException("amount is required");
+        }
+        if (amount.signum() <= 0) {
+            throw new InvalidRequestException("amount must be greater than zero");
+        }
+        if (amount.stripTrailingZeros().scale() > 2) {
+            throw new InvalidRequestException("amount can have at most 2 decimal places");
+        }
+        return toMoney(amount);
+    }
+
+    private static BigDecimal toMoney(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
 }

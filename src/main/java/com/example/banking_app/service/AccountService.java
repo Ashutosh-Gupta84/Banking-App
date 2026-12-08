@@ -1,17 +1,18 @@
 package com.example.banking_app.service;
 
-import java.util.List;
 import com.example.banking_app.dto.AccountDto;
 
-public interface AccountService {
+import java.math.BigDecimal;
+import java.util.List;
 
+public interface AccountService {
     AccountDto createAccount(AccountDto accountDto);
 
     AccountDto getAccountById(Long id);
 
-    AccountDto depoit(Long id ,double balance);
+    AccountDto deposit(Long id, BigDecimal amount);
 
-    AccountDto withdraw(Long id ,double balance);
+    AccountDto withdraw(Long id, BigDecimal amount);
 
     List<AccountDto> getAllAccounts();
 
