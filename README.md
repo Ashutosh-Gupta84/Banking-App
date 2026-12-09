@@ -14,11 +14,12 @@ and errors come back as clear JSON.
 - **Transaction history** for every account: deposits, withdrawals, and incoming and outgoing transfers
 - **Exact money arithmetic** using `BigDecimal`, never `double`
 - **Consistent JSON errors** with the right HTTP status (400, 404, 500)
+- **Interactive API docs** with Swagger UI (OpenAPI 3)
 - **Unit tests** for the account rules (no database needed)
 
 ## Tech stack
 
-Java 17 · Spring Boot 3 · Spring Data JPA · MySQL · Lombok · Maven · JUnit 5 / Mockito
+Java 17 · Spring Boot 3 · Spring Data JPA · MySQL · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito
 
 ## Running locally
 
@@ -37,6 +38,8 @@ export DB_PASSWORD=your-password
 
 ./mvnw spring-boot:run         # starts on http://localhost:8080
 ```
+
+Interactive API docs: http://localhost:8080/swagger-ui.html
 
 To run the unit tests:
 
