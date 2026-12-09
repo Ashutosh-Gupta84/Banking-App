@@ -17,6 +17,14 @@ and errors come back as clear JSON.
 - **Interactive API docs** with Swagger UI (OpenAPI 3)
 - **Unit tests** for the account rules (no database needed)
 
+## Screenshots
+
+Running the API and calling it from Swagger UI:
+
+| API overview | Fund transfer | Transaction history |
+|---|---|---|
+| ![Swagger UI](docs/screenshots/swagger-overview.png) | ![Transfer](docs/screenshots/transfer.png) | ![Transactions](docs/screenshots/transactions.png) |
+
 ## Tech stack
 
 Java 17 · Spring Boot 3 · Spring Data JPA · MySQL · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito
