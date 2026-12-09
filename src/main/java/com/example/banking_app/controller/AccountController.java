@@ -2,14 +2,18 @@ package com.example.banking_app.controller;
 
 import com.example.banking_app.dto.AccountDto;
 import com.example.banking_app.dto.AmountRequest;
+import com.example.banking_app.dto.StatementDto;
 import com.example.banking_app.dto.TransactionDto;
 import com.example.banking_app.dto.TransferRequest;
 import com.example.banking_app.dto.TransferResponse;
+import com.example.banking_app.entity.TransactionType;
 import com.example.banking_app.service.AccountService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -56,6 +60,19 @@ public class AccountController {
     @GetMapping("/{id}/transactions")
     public ResponseEntity<List<TransactionDto>> getTransactions(@PathVariable Long id) {
         return ResponseEntity.ok(accountService.getTransactions(id));
+    }
+
+    // Statement: /api/accounts/1/statement?from=2026-01-01&to=2026-01-31&type=DEPOSIT&page=0&size=20
+    // Defaults: the last 30 days, all types, first page of 20.
+    @GetMapping("/{id}/statement")
+    public ResponseEntity<StatementDto> getStatement(
+            @PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(accountService.getStatement(id, from, to, type, page, size));
     }
 
     @GetMapping

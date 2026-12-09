@@ -1,0 +1,8 @@
+# Deploy on Render (render.com): New > Blueprint > pick this repo.
+# Runs the demo profile: in-memory H2 with sample accounts, reset on every restart.
+services:
+  - type: web
+    name: banking-app-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health

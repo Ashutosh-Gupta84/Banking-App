@@ -1,6 +1,7 @@
 package com.example.banking_app.service.impl;
 
 import com.example.banking_app.dto.AccountDto;
+import com.example.banking_app.dto.StatementDto;
 import com.example.banking_app.dto.TransactionDto;
 import com.example.banking_app.dto.TransferResponse;
 import com.example.banking_app.entity.Account;
@@ -13,15 +14,26 @@ import com.example.banking_app.mapper.AccountMapper;
 import com.example.banking_app.repository.AccountRepository;
 import com.example.banking_app.repository.TransactionRepository;
 import com.example.banking_app.service.AccountService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 
 @Service
 public class AccountServiceImpl implements AccountService {
+
+    static final int DEFAULT_STATEMENT_DAYS = 30;
+    static final int MAX_PAGE_SIZE = 100;
+    private static final EnumSet<TransactionType> CREDITS = EnumSet.of(TransactionType.DEPOSIT, TransactionType.TRANSFER_IN);
+    private static final EnumSet<TransactionType> DEBITS = EnumSet.of(TransactionType.WITHDRAWAL, TransactionType.TRANSFER_OUT);
 
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
@@ -115,6 +127,38 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public StatementDto getStatement(Long accountId, LocalDate from, LocalDate to, TransactionType type, int page, int size) {
+        Account account = findAccount(accountId);
+        LocalDate end = to != null ? to : LocalDate.now();
+        LocalDate start = from != null ? from : end.minusDays(DEFAULT_STATEMENT_DAYS);
+        if (start.isAfter(end)) {
+            throw new InvalidRequestException("'from' must be on or before 'to'");
+        }
+        if (page < 0) {
+            throw new InvalidRequestException("page cannot be negative");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new InvalidRequestException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+
+        LocalDateTime rangeStart = start.atStartOfDay();
+        LocalDateTime rangeEnd = end.plusDays(1).atStartOfDay(); // 'to' is inclusive
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("timestamp"), Sort.Order.desc("id")));
+        Page<Transaction> result = type == null
+                ? transactionRepository.findByAccountIdAndTimestampGreaterThanEqualAndTimestampLessThan(accountId, rangeStart, rangeEnd, pageable)
+                : transactionRepository.findByAccountIdAndTypeAndTimestampGreaterThanEqualAndTimestampLessThan(accountId, type, rangeStart, rangeEnd, pageable);
+
+        BigDecimal credits = toMoney(orZero(transactionRepository.sumAmount(accountId, CREDITS, rangeStart, rangeEnd)));
+        BigDecimal debits = toMoney(orZero(transactionRepository.sumAmount(accountId, DEBITS, rangeStart, rangeEnd)));
+
+        return new StatementDto(account.getId(), account.getAccountHolderName(), start, end, type,
+                credits, debits, credits.subtract(debits), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages(),
+                result.getContent().stream().map(TransactionDto::from).toList());
+    }
+
+    @Override
     public List<AccountDto> getAllAccounts() {
         return accountRepository.findAll().stream()
                 .map(AccountMapper::mapToAccountDto)
@@ -145,6 +189,10 @@ public class AccountServiceImpl implements AccountService {
             throw new InvalidRequestException("amount can have at most 2 decimal places");
         }
         return toMoney(amount);
+    }
+
+    private static BigDecimal orZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private static BigDecimal toMoney(BigDecimal value) {
