@@ -186,7 +186,7 @@ Every error has the same shape:
 ## Project structure
 
 ```
-src/main/java/com/example/banking_app
+src/main/java/com/ashutosh/banking
 ├── config/       OpenAPI info, demo data loader
 ├── controller/   REST endpoints (accounts, auth)
 ├── security/     JWT setup, login, ownership checks
