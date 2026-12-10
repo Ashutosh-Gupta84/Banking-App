@@ -1,6 +1,7 @@
 # Banking App: REST API
 
 [![CI](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-%E2%89%A580%25%20lines-brightgreen)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
 
 A secure banking REST API built with **Spring Boot 4, Java 25, Spring Security (JWT), Spring Data JPA
 (Hibernate), Flyway and MySQL**. Customers log in, manage their own accounts, deposit, withdraw,
@@ -97,6 +98,9 @@ To run all tests (no MySQL needed, the integration tests use H2):
 ./mvnw verify
 ```
 
+`verify` also writes a JaCoCo coverage report to `target/site/jacoco/index.html` and fails the build if line
+coverage drops below 80% (it is about 82% now). CI shows the numbers in the run summary.
+
 ## API
 
 Every endpoint except register and login needs `Authorization: Bearer <accessToken>`.
@@ -182,6 +186,44 @@ Every error has the same shape:
 | Transfer to the same account | 400 Bad Request |
 | Missing or invalid JSON body | 400 Bad Request |
 | Statement `from` after `to`, bad `type`, or page size out of range | 400 Bad Request |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Client / Swagger UI] -->|Bearer JWT| F[Spring Security<br/>JWT filter]
+    F --> AC[AuthController]
+    F --> AcC[AccountController]
+    AC --> AS[AuthService]
+    AcC --> AA[AccountAccess<br/>owner or admin]
+    AcC --> SVC[AccountService]
+    AcC --> TS[TransferService<br/>Idempotency-Key]
+    TS --> SVC
+    AS --> R[(Spring Data JPA<br/>repositories)]
+    SVC --> R
+    TS --> R
+    R --> DB[(MySQL<br/>schema by Flyway)]
+```
+
+**A transfer, step by step**
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant T as TransferService
+    participant DB as MySQL
+    C->>T: POST /transfer + Idempotency-Key
+    T->>DB: same key seen before?
+    alt key already used
+        DB-->>T: stored result
+        T-->>C: same response again, no money moves
+    else new key
+        T->>DB: update both balances (lower account id first, @Version check)
+        T->>DB: insert both transactions and the key record
+        T-->>C: 200 with the result
+    end
+    Note over T,DB: a concurrent update fails the @Version check and returns 409
+```
 
 ## Project structure
 
