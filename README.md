@@ -3,6 +3,10 @@
 [![CI](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-%E2%89%A580%25%20lines-brightgreen)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
 
+**Live demo:** https://banking-app-api-54xq.onrender.com/swagger-ui.html  
+Log in with `POST /api/auth/login` as `demo` / `demo12345` (customer) or `admin` / `admin12345`, then click **Authorize** and paste the `accessToken`.  
+_Free hosting: the first visit after a quiet spell can take about a minute while the app wakes up. Demo data resets on restart._
+
 A secure banking REST API built with **Spring Boot 4, Java 25, Spring Security (JWT), Spring Data JPA
 (Hibernate), Flyway and MySQL**. Customers log in, manage their own accounts, deposit, withdraw,
 **transfer funds safely** and download **paged statements**. Transfers can be retried without paying twice,

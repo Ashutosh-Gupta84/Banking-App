@@ -8,5 +8,7 @@ services:
     plan: free
     healthCheckPath: /actuator/health
     envVars:
+      - key: TZ
+        value: Asia/Kolkata
       - key: JWT_SECRET
         generateValue: true
