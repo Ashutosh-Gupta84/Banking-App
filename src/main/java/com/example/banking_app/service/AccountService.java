@@ -13,6 +13,11 @@ import java.util.List;
 public interface AccountService {
     AccountDto createAccount(AccountDto accountDto);
 
+    /** Opens an account owned by the given user. */
+    AccountDto createAccount(AccountDto accountDto, String ownerUsername);
+
+    List<AccountDto> getAccountsOwnedBy(String ownerUsername);
+
     AccountDto getAccountById(Long id);
 
     AccountDto deposit(Long id, BigDecimal amount);

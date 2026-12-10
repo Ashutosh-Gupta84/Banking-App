@@ -4,16 +4,43 @@ on:
   pull_request:
 jobs:
   build:
+    name: build and test (H2)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
       - name: Build and run all tests
-        # Integration tests use an in-memory H2 database, so no MySQL is needed.
         run: ./mvnw -B verify
       - name: Build Docker image
         run: docker build -t banking-app .
+
+  mysql:
+    name: test (MySQL 9.7)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_DATABASE: banking_app
+          MYSQL_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost -proot"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Runs the same tests against real MySQL, so the Flyway migrations are checked on it too.
+      SPRING_DATASOURCE_URL: jdbc:mysql://localhost:3306/banking_app
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: ./mvnw -B test

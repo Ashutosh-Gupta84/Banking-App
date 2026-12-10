@@ -45,6 +45,11 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public AccountDto createAccount(AccountDto accountDto) {
+        return createAccount(accountDto, null);
+    }
+
+    @Override
+    public AccountDto createAccount(AccountDto accountDto, String ownerUsername) {
         if (accountDto == null) {
             throw new InvalidRequestException("Request body is required");
         }
@@ -59,6 +64,7 @@ public class AccountServiceImpl implements AccountService {
 
         // Ignore any id sent by the client; the database assigns it.
         Account account = new Account(null, name, toMoney(openingBalance));
+        account.setOwnerUsername(ownerUsername);
         return AccountMapper.mapToAccountDto(accountRepository.save(account));
     }
 
@@ -156,6 +162,13 @@ public class AccountServiceImpl implements AccountService {
                 credits, debits, credits.subtract(debits), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages(),
                 result.getContent().stream().map(TransactionDto::from).toList());
+    }
+
+    @Override
+    public List<AccountDto> getAccountsOwnedBy(String ownerUsername) {
+        return accountRepository.findByOwnerUsernameOrderByIdAsc(ownerUsername).stream()
+                .map(AccountMapper::mapToAccountDto)
+                .toList();
     }
 
     @Override

@@ -1,7 +1,7 @@
 # Runs the API with MySQL: docker compose up --build
 services:
   db:
-    image: mysql:8.4
+    image: mysql:9.7
     environment:
       MYSQL_DATABASE: banking_app
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-change-me}
@@ -20,5 +20,6 @@ services:
       SPRING_PROFILES_ACTIVE: default
       DB_URL: jdbc:mysql://db:3306/banking_app
       DB_PASSWORD: ${DB_PASSWORD:-change-me}
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-value}
     ports:
       - "8080:8080"

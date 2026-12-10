@@ -2,24 +2,34 @@
 
 [![CI](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ashutosh-Gupta84/Banking-App/actions/workflows/ci.yml)
 
-A banking REST API built with **Spring Boot 4, Java 21, Spring Data JPA (Hibernate) and MySQL**.
-It handles accounts, deposits, withdrawals, **fund transfers**, **transaction history** and **paged account
-statements**. Inputs are validated, errors come back as clear JSON, and it ships with Docker and a one-click
-demo deployment.
+A secure banking REST API built with **Spring Boot 4, Java 25, Spring Security (JWT), Spring Data JPA
+(Hibernate), Flyway and MySQL**. Customers log in, manage their own accounts, deposit, withdraw,
+**transfer funds safely** and download **paged statements**. Transfers can be retried without paying twice,
+and simultaneous updates can never overwrite each other.
 
 ## Features
 
-- **Create, view, list and delete** bank accounts
+- **Login with JWT**: register, log in, and send the access token with every request
+- **Customers only see their own accounts**; admins see all of them. Someone else's account looks like it
+  doesn't exist (404), so account numbers can't be probed
+- **Create, view and list** bank accounts; deleting accounts is admin-only
 - **Deposit and withdraw**, with checks for positive amounts and enough balance
 - **Transfer funds** between accounts in a single database transaction (all or nothing)
+- **Safe retries (idempotency keys)**: send an `Idempotency-Key` header with a transfer. If the network fails
+  and the client retries with the same key, it gets the original result and the money moves only once
+- **No lost updates (optimistic locking)**: every account has a version number. If two requests change the
+  same account at the same moment, the second gets `409 Conflict` instead of silently overwriting the balance
+- **Versioned database migrations with Flyway**: the schema lives in
+  [`db/migration`](src/main/resources/db/migration), and Hibernate only validates it
 - **Transaction history** for every account: deposits, withdrawals, and incoming and outgoing transfers
 - **Account statements**: filter by date range and transaction type, page through results, and get total
   credits, total debits and net change for the period
 - **Exact money arithmetic** using `BigDecimal`, never `double`
-- **Consistent JSON errors** with the right HTTP status (400, 404, 500)
+- **Consistent JSON errors** with the right HTTP status (400, 401, 403, 404, 409, 500)
 - **Interactive API docs** with Swagger UI (OpenAPI 3)
-- **Unit and integration tests**: service rules with Mockito, plus end-to-end API tests on an in-memory H2 database
-- **Demo mode**: runs without MySQL, preloaded with sample accounts and transactions
+- **41 automated tests**: service rules with Mockito, end-to-end API tests, login and ownership, idempotent
+  transfers and parallel deposits. CI runs them on H2 **and on a real MySQL 9.7**
+- **Demo mode**: runs without MySQL, preloaded with sample users, accounts and transactions
 - **Docker** image and Docker Compose setup (API + MySQL), and a health endpoint at `/actuator/health`
 
 ## Screenshots
@@ -36,7 +46,7 @@ Running the API and calling it from Swagger UI:
 
 ## Tech stack
 
-Java 21 · Spring Boot 4 · Spring Data JPA (Hibernate) · MySQL · H2 · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito · Docker · GitHub Actions
+Java 25 · Spring Boot 4.2 · Spring Security (OAuth2 resource server, JWT) · Spring Data JPA (Hibernate) · Flyway · MySQL 9.7 · H2 · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito · Docker · GitHub Actions
 
 ## Running locally
 
@@ -48,7 +58,14 @@ cd Banking-App
 SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
 ```
 
-Open http://localhost:8080: it redirects to Swagger UI, with three sample accounts ready to use.
+Open http://localhost:8080: it redirects to Swagger UI. Log in with `POST /api/auth/login`, click
+**Authorize** and paste the `accessToken`.
+
+| Demo login | Password | Role |
+|---|---|---|
+| `demo` | `demo12345` | Customer with two accounts |
+| `admin` | `admin12345` | Admin, sees every account |
+| `priya`, `amit` | `priya12345`, `amit12345` | Other customers to send money to |
 
 ### With Docker (API + MySQL)
 
@@ -58,15 +75,16 @@ DB_PASSWORD=choose-a-password docker compose up --build
 
 ### With your own MySQL
 
-**Prerequisites:** Java 21 and MySQL running on `localhost:3306`.
+**Prerequisites:** Java 25 and MySQL running on `localhost:3306`.
 
 ```bash
-# create the database once (tables are created automatically)
+# create the database once (Flyway creates the tables on first start)
 mysql -u root -p -e "CREATE DATABASE banking_app;"
 
 # database credentials come from environment variables, not the code
 export DB_USERNAME=root        # optional, defaults to root
 export DB_PASSWORD=your-password
+export JWT_SECRET=any-random-text-at-least-32-characters-long
 
 ./mvnw spring-boot:run         # starts on http://localhost:8080
 ```
@@ -81,33 +99,39 @@ To run all tests (no MySQL needed, the integration tests use H2):
 
 ## API
 
-Base URL: `http://localhost:8080/api/accounts`
+Every endpoint except register and login needs `Authorization: Bearer <accessToken>`.
 
 | Method | Endpoint | Body | Description |
 |---|---|---|---|
-| POST | `/api/accounts` | `{ "accountHolderName": "Ravi", "balance": 1000.00 }` | Create an account (`balance` is optional and defaults to 0) |
-| GET | `/api/accounts` | none | List all accounts |
+| POST | `/api/auth/register` | `{ "username": "asha", "password": "secret123" }` | Create a customer login |
+| POST | `/api/auth/login` | same | Returns `accessToken` (valid for 1 hour) |
+| GET | `/api/auth/me` | none | Who am I |
+| POST | `/api/accounts` | `{ "accountHolderName": "Ravi", "balance": 1000.00 }` | Open an account owned by you (`balance` defaults to 0) |
+| GET | `/api/accounts` | none | Your accounts (admins: all accounts) |
 | GET | `/api/accounts/{id}` | none | Get one account |
 | PUT | `/api/accounts/{id}/deposit` | `{ "amount": 500.00 }` | Deposit money |
 | PUT | `/api/accounts/{id}/withdraw` | `{ "amount": 200.00 }` | Withdraw money |
-| POST | `/api/accounts/transfer` | `{ "fromAccountId": 1, "toAccountId": 2, "amount": 250.00 }` | Transfer money between accounts |
+| POST | `/api/accounts/transfer` | `{ "fromAccountId": 1, "toAccountId": 2, "amount": 250.00 }` | Transfer from your account to any account. Optional `Idempotency-Key` header |
 | GET | `/api/accounts/{id}/transactions` | none | Transaction history, newest first |
 | GET | `/api/accounts/{id}/statement` | none | Paged statement with totals (see below) |
-| DELETE | `/api/accounts/{id}` | none | Delete an account and its history |
+| DELETE | `/api/accounts/{id}` | none | Delete an account and its history (admin only) |
 
 **Example**
 
 ```bash
-curl -X POST localhost:8080/api/accounts \
-  -H "Content-Type: application/json" \
-  -d '{"accountHolderName":"Ravi","balance":1000}'
-# {"id":1,"accountHolderName":"Ravi","balance":1000.00}
+# log in (demo mode) and keep the token
+TOKEN=$(curl -s -X POST localhost:8080/api/auth/login -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"demo12345"}' | jq -r .accessToken)
 
-curl -X POST localhost:8080/api/accounts/transfer \
-  -H "Content-Type: application/json" \
-  -d '{"fromAccountId":1,"toAccountId":2,"amount":250}'
+curl localhost:8080/api/accounts -H "Authorization: Bearer $TOKEN"
+# [{"id":1,"accountHolderName":"Ravi Sharma","balance":32500.00}, ...]
 
-curl localhost:8080/api/accounts/1/transactions
+# transfer with an idempotency key: sending it twice moves the money once
+curl -X POST localhost:8080/api/accounts/transfer -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: 7f9c2b1e" \
+  -d '{"fromAccountId":1,"toAccountId":3,"amount":100}'
+
+curl localhost:8080/api/accounts/1/transactions -H "Authorization: Bearer $TOKEN"
 # [{"id":3,"type":"TRANSFER_OUT","amount":250.00,"balanceAfter":750.00,"relatedAccountId":2,...}]
 ```
 
@@ -149,7 +173,10 @@ Every error has the same shape:
 
 | Situation | Status |
 |---|---|
-| Account id doesn't exist | 404 Not Found |
+| No token, expired token, or wrong password | 401 Unauthorized |
+| Customer tries an admin-only action | 403 Forbidden |
+| Account id doesn't exist, or belongs to someone else | 404 Not Found |
+| Username already taken, idempotency key reused for a different transfer, or two updates at the same moment | 409 Conflict |
 | Amount missing, zero, negative, or more than 2 decimals | 400 Bad Request |
 | Withdrawal or transfer larger than the balance | 400 Bad Request |
 | Transfer to the same account | 400 Bad Request |
@@ -161,10 +188,11 @@ Every error has the same shape:
 ```
 src/main/java/com/example/banking_app
 ├── config/       OpenAPI info, demo data loader
-├── controller/   REST endpoints
-├── service/      Business rules (validation, balance checks)
+├── controller/   REST endpoints (accounts, auth)
+├── security/     JWT setup, login, ownership checks
+├── service/      Business rules (validation, balance checks, idempotent transfers)
 ├── repository/   Spring Data JPA repositories
-├── entity/       Account, Transaction JPA entities
+├── entity/       Account, Transaction, AppUser, TransferRecord JPA entities
 ├── dto/          Request/response objects (accounts, transfers, history, errors)
 ├── mapper/       Entity ⇄ DTO mapping
 └── exception/    Custom exceptions + global JSON error handler
@@ -173,11 +201,11 @@ src/main/java/com/example/banking_app
 ## Deploy
 
 [`render.yaml`](render.yaml) deploys the Docker image to [Render](https://render.com) in demo mode:
-**New > Blueprint**, pick this repository, and apply. The demo data resets on every restart.
+**New > Blueprint**, pick this repository, and apply. Render generates the `JWT_SECRET`. The demo data
+resets on every restart.
 
-> **Upgrading an existing database?** `balance` changed from `double` to `DECIMAL(19,2)`.
-> Hibernate's `ddl-auto=update` does not change existing column types. If you have old data, run
-> `ALTER TABLE accounts MODIFY balance DECIMAL(19,2) NOT NULL;`
+> **Upgrading a database from version 1?** The schema is now managed by Flyway. Start from an empty
+> database, or point Flyway at your existing one with `spring.flyway.baseline-on-migrate=true`.
 
 ## License
 

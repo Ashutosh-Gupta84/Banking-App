@@ -1,6 +1,8 @@
 package com.example.banking_app.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -25,6 +27,7 @@ public class Transaction {
     private Account account;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private TransactionType type;
 
@@ -38,7 +41,7 @@ public class Transaction {
     @Column(name = "related_account_id")
     private Long relatedAccountId;
 
-    @Column(nullable = false)
+    @Column(name = "occurred_at", nullable = false)
     private LocalDateTime timestamp;
 
     public Transaction(Account account, TransactionType type, BigDecimal amount, Long relatedAccountId) {
