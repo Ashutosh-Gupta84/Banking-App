@@ -7,6 +7,7 @@ import com.example.banking_app.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.math.BigDecimal;
@@ -59,8 +60,8 @@ class ConcurrentUpdateTest {
                 try {
                     accounts.deposit(id, new BigDecimal("10.00"));
                     return true;
-                } catch (ObjectOptimisticLockingFailureException conflict) {
-                    return false; // refused, the client would retry
+                } catch (ConcurrencyFailureException conflict) {
+                    return false; // refused with 409, the client would retry
                 }
             }));
         }

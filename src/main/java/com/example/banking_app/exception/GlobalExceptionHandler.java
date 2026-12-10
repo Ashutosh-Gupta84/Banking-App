@@ -4,9 +4,9 @@ import com.example.banking_app.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -41,9 +41,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
-    /** Two requests changed the same account at the same moment; the later one is refused. */
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<ErrorResponse> handleConcurrentUpdate(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+    /**
+     * Two requests changed the same account at the same moment. The later one is refused: either by
+     * the version check (optimistic locking) or by the database's lock handling. Nothing is half-done.
+     */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentUpdate(ConcurrencyFailureException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, "The account was changed by another request at the same time. Please retry.", request);
     }
 

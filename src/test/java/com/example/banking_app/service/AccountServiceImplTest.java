@@ -34,6 +34,7 @@ class AccountServiceImplTest {
     void setUp() {
         repository = mock(AccountRepository.class);
         when(repository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.saveAndFlush(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
         transactions = mock(TransactionRepository.class);
         service = new AccountServiceImpl(repository, transactions);
     }

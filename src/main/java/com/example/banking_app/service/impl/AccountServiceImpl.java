@@ -79,7 +79,7 @@ public class AccountServiceImpl implements AccountService {
         BigDecimal value = requirePositive(amount);
         Account account = findAccount(id);
         account.setBalance(account.getBalance().add(value));
-        Account saved = accountRepository.save(account);
+        Account saved = updateBalance(account);
         transactionRepository.save(new Transaction(saved, TransactionType.DEPOSIT, value, null));
         return AccountMapper.mapToAccountDto(saved);
     }
@@ -93,7 +93,7 @@ public class AccountServiceImpl implements AccountService {
             throw new InsufficientBalanceException(id);
         }
         account.setBalance(account.getBalance().subtract(value));
-        Account saved = accountRepository.save(account);
+        Account saved = updateBalance(account);
         transactionRepository.save(new Transaction(saved, TransactionType.WITHDRAWAL, value, null));
         return AccountMapper.mapToAccountDto(saved);
     }
@@ -116,8 +116,17 @@ public class AccountServiceImpl implements AccountService {
 
         from.setBalance(from.getBalance().subtract(value));
         to.setBalance(to.getBalance().add(value));
-        Account savedFrom = accountRepository.save(from);
-        Account savedTo = accountRepository.save(to);
+        // Always update the lower account id first. Two opposite transfers (A to B and B to A)
+        // then lock the rows in the same order and can't deadlock each other.
+        Account savedFrom;
+        Account savedTo;
+        if (from.getId() < to.getId()) {
+            savedFrom = updateBalance(from);
+            savedTo = updateBalance(to);
+        } else {
+            savedTo = updateBalance(to);
+            savedFrom = updateBalance(from);
+        }
         transactionRepository.save(new Transaction(savedFrom, TransactionType.TRANSFER_OUT, value, toAccountId));
         transactionRepository.save(new Transaction(savedTo, TransactionType.TRANSFER_IN, value, fromAccountId));
 
@@ -184,6 +193,16 @@ public class AccountServiceImpl implements AccountService {
         Account account = findAccount(id);
         transactionRepository.deleteAll(transactionRepository.findByAccountIdOrderByTimestampDescIdDesc(id));
         accountRepository.delete(account);
+    }
+
+    /**
+     * Writes the new balance straight away, before the history row is inserted. That takes the
+     * row's write lock first; inserting the history row first would take a shared lock through the
+     * foreign key, and two parallel requests holding shared locks would deadlock on MySQL.
+     * The @Version check still rejects a stale update with an optimistic locking error.
+     */
+    private Account updateBalance(Account account) {
+        return accountRepository.saveAndFlush(account);
     }
 
     private Account findAccount(Long id) {
