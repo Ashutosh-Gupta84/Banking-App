@@ -30,10 +30,15 @@ and simultaneous updates can never overwrite each other.
 - **Account statements**: filter by date range and transaction type, page through results, and get total
   credits, total debits and net change for the period
 - **Exact money arithmetic** using `BigDecimal`, never `double`
+- **Request validation** with Bean Validation (`@Valid`, `@NotNull`, `@Positive`, `@Digits`): an invalid body
+  gets a 400 listing every bad field, e.g. `"fieldErrors": {"amount": "must be greater than 0"}`
+- **Audit log** of every deposit, withdrawal, transfer and replayed transfer, written only after the database
+  transaction commits, so a failed or rolled-back transfer never appears as done
 - **Consistent JSON errors** with the right HTTP status (400, 401, 403, 404, 409, 500)
 - **Interactive API docs** with Swagger UI (OpenAPI 3)
-- **41 automated tests**: service rules with Mockito, end-to-end API tests, login and ownership, idempotent
-  transfers and parallel deposits. CI runs them on H2 **and on a real MySQL 9.7**
+- **50 automated tests**: service rules with Mockito, end-to-end API tests, login and ownership, validation,
+  audit logging, idempotent transfers and parallel deposits. CI runs them on H2 **and on a real MySQL 9.7**,
+  and a **Testcontainers** test starts its own MySQL 9.7 to check the Flyway migrations and transfers
 - **Demo mode**: runs without MySQL, preloaded with sample users, accounts and transactions
 - **Docker** image and Docker Compose setup (API + MySQL), and a health endpoint at `/actuator/health`
 
@@ -51,7 +56,7 @@ Running the API and calling it from Swagger UI:
 
 ## Tech stack
 
-Java 25 · Spring Boot 4.2 · Spring Security (OAuth2 resource server, JWT) · Spring Data JPA (Hibernate) · Flyway · MySQL 9.7 · H2 · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito · Docker · GitHub Actions
+Java 25 · Spring Boot 4.2 · Spring Security (OAuth2 resource server, JWT) · Spring Data JPA (Hibernate) · Flyway · MySQL 9.7 · H2 · Bean Validation · Swagger (springdoc) · Lombok · Maven · JUnit 5 / Mockito · Testcontainers · JaCoCo · Docker · GitHub Actions
 
 ## Running locally
 

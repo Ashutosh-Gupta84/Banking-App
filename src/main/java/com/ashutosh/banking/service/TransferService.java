@@ -37,7 +37,9 @@ public class TransferService {
     @Transactional
     public TransferResponse transfer(String username, Long fromId, Long toId, BigDecimal amount, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            return accountService.transfer(fromId, toId, amount);
+            TransferResponse result = accountService.transfer(fromId, toId, amount);
+            AuditLog.record("transfer user={} from={} to={} amount={}", username, fromId, toId, amount);
+            return result;
         }
         String key = idempotencyKey.trim();
         if (key.length() > MAX_KEY_LENGTH) {
@@ -50,6 +52,7 @@ public class TransferService {
             if (amount == null || !record.sameRequest(fromId, toId, amount)) {
                 throw new ConflictException("Idempotency-Key '" + key + "' was already used for a different transfer");
             }
+            AuditLog.record("transfer.replayed user={} key={} from={} to={}", username, key, fromId, toId);
             return replay(record);
         }
 
@@ -58,6 +61,7 @@ public class TransferService {
         // insert and its whole transaction, including the money movement, is rolled back.
         records.save(new TransferRecord(username, key, fromId, toId, amount,
                 result.from().getBalance(), result.to().getBalance()));
+        AuditLog.record("transfer user={} key={} from={} to={} amount={}", username, key, fromId, toId, amount);
         return result;
     }
 

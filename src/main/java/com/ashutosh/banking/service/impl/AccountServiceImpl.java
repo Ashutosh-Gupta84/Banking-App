@@ -14,6 +14,7 @@ import com.ashutosh.banking.mapper.AccountMapper;
 import com.ashutosh.banking.repository.AccountRepository;
 import com.ashutosh.banking.repository.TransactionRepository;
 import com.ashutosh.banking.service.AccountService;
+import com.ashutosh.banking.service.AuditLog;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -65,7 +66,9 @@ public class AccountServiceImpl implements AccountService {
         // Ignore any id sent by the client; the database assigns it.
         Account account = new Account(null, name, toMoney(openingBalance));
         account.setOwnerUsername(ownerUsername);
-        return AccountMapper.mapToAccountDto(accountRepository.save(account));
+        Account saved = accountRepository.save(account);
+        AuditLog.record("account.created id={} owner={} openingBalance={}", saved.getId(), ownerUsername, saved.getBalance());
+        return AccountMapper.mapToAccountDto(saved);
     }
 
     @Override
@@ -81,6 +84,7 @@ public class AccountServiceImpl implements AccountService {
         account.setBalance(account.getBalance().add(value));
         Account saved = updateBalance(account);
         transactionRepository.save(new Transaction(saved, TransactionType.DEPOSIT, value, null));
+        AuditLog.record("deposit account={} amount={} balance={}", id, value, saved.getBalance());
         return AccountMapper.mapToAccountDto(saved);
     }
 
@@ -95,6 +99,7 @@ public class AccountServiceImpl implements AccountService {
         account.setBalance(account.getBalance().subtract(value));
         Account saved = updateBalance(account);
         transactionRepository.save(new Transaction(saved, TransactionType.WITHDRAWAL, value, null));
+        AuditLog.record("withdrawal account={} amount={} balance={}", id, value, saved.getBalance());
         return AccountMapper.mapToAccountDto(saved);
     }
 
@@ -193,6 +198,7 @@ public class AccountServiceImpl implements AccountService {
         Account account = findAccount(id);
         transactionRepository.deleteAll(transactionRepository.findByAccountIdOrderByTimestampDescIdDesc(id));
         accountRepository.delete(account);
+        AuditLog.record("account.deleted id={}", id);
     }
 
     /**

@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.security.core.Authentication;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,7 +41,7 @@ public class AccountController {
 
     // Create account: { "accountHolderName": "Ravi", "balance": 1000.00 }
     @PostMapping
-    public ResponseEntity<AccountDto> addAccount(@RequestBody AccountDto accountDto, Authentication auth) {
+    public ResponseEntity<AccountDto> addAccount(@Valid @RequestBody AccountDto accountDto, Authentication auth) {
         return new ResponseEntity<>(accountService.createAccount(accountDto, auth.getName()), HttpStatus.CREATED);
     }
 
@@ -52,14 +53,14 @@ public class AccountController {
 
     // Deposit: { "amount": 500.00 }
     @PutMapping("/{id}/deposit")
-    public ResponseEntity<AccountDto> deposit(@PathVariable Long id, @RequestBody AmountRequest request, Authentication auth) {
+    public ResponseEntity<AccountDto> deposit(@PathVariable Long id, @Valid @RequestBody AmountRequest request, Authentication auth) {
         access.check(id, CurrentUser.from(auth));
         return ResponseEntity.ok(accountService.deposit(id, request.amount()));
     }
 
     // Withdraw: { "amount": 200.00 }
     @PutMapping("/{id}/withdraw")
-    public ResponseEntity<AccountDto> withdraw(@PathVariable Long id, @RequestBody AmountRequest request, Authentication auth) {
+    public ResponseEntity<AccountDto> withdraw(@PathVariable Long id, @Valid @RequestBody AmountRequest request, Authentication auth) {
         access.check(id, CurrentUser.from(auth));
         return ResponseEntity.ok(accountService.withdraw(id, request.amount()));
     }
@@ -69,7 +70,7 @@ public class AccountController {
     // Send the same Idempotency-Key when retrying, and the money moves only once.
     @PostMapping("/transfer")
     public ResponseEntity<TransferResponse> transfer(
-            @RequestBody TransferRequest request,
+            @Valid @RequestBody TransferRequest request,
             @Parameter(description = "Any unique value, e.g. a UUID. Retries with the same key return the first result.")
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             Authentication auth) {
