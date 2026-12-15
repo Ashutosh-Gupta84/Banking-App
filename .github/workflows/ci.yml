@@ -41,7 +41,7 @@ jobs:
             if [ "$cache" = on ]; then docker run -d --name app -p 8080:8080 banking-app
             else docker run -d --name app -p 8080:8080 --entrypoint java banking-app -jar app.jar; fi
             for i in $(seq 90); do curl -sf localhost:8080/actuator/health > /dev/null && break; sleep 1; done
-            curl -sf localhost:8080/actuator/health
+            curl -sf localhost:8080/actuator/health && echo
             echo "AOT cache $cache: $(docker logs app 2>&1 | grep -o 'Started [A-Za-z]* in [0-9.]* seconds')" | tee -a "$GITHUB_STEP_SUMMARY"
             docker rm -f app > /dev/null
           done
