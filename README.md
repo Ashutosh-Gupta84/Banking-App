@@ -5,7 +5,7 @@
 
 **Live demo:** https://banking-app-api-54xq.onrender.com/swagger-ui.html  
 Log in with `POST /api/auth/login` as `demo` / `demo12345` (customer) or `admin` / `admin12345`, then click **Authorize** and paste the `accessToken`.  
-_Free hosting: the first visit after a quiet spell can take about a minute while the app wakes up. Demo data resets on restart._
+_Free hosting: the first visit after a quiet spell can take a few minutes while the app wakes up. Demo data resets on restart._
 
 A secure banking REST API built with **Spring Boot 4, Java 25, Spring Security (JWT), Spring Data JPA
 (Hibernate), Flyway and MySQL**. Customers log in, manage their own accounts, deposit, withdraw,
